@@ -16,4 +16,5 @@
   <button type="submit" class="btn btn-primary">Save</button>
   <a href="{{ cancel_url|default:'javascript:history.back()' }}" class="btn btn-outline-secondary">Cancel</a>
 </form>
+{% block after_form %}{% endblock %}
 {% endblock %}

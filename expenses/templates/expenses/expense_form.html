@@ -1,0 +1,22 @@
+{% extends "generic_form.html" %}
+{% block after_form %}
+<script>
+(function () {
+  var qty = document.getElementById("id_quantity");
+  var price = document.getElementById("id_unit_price");
+  if (!qty || !price) return;
+  var total = document.createElement("div");
+  total.className = "alert alert-light border fw-semibold";
+  price.closest(".mb-3").after(total);
+  function update() {
+    var q = parseFloat(qty.value), p = parseFloat(price.value);
+    total.textContent = (q > 0 && p > 0)
+      ? "Total: UGX " + Math.round(q * p).toLocaleString("en-US")
+      : "Total: enter quantity and unit price";
+  }
+  qty.addEventListener("input", update);
+  price.addEventListener("input", update);
+  update();
+})();
+</script>
+{% endblock %}

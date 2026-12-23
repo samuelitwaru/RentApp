@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+  <h1 class="h4 mb-0">{{ project.name }}</h1>
+  <div>
+    <a href="{% url 'project_edit' project.pk %}" class="btn btn-outline-secondary btn-sm">Edit</a>
+    <a href="{% url 'project_income_create' %}?project={{ project.pk }}" class="btn btn-success btn-sm">Record income</a>
+    <a href="{% url 'expense_create' %}?project={{ project.pk }}" class="btn btn-primary btn-sm">Record expense</a>
+  </div>
+</div>
+{% if project.description %}<p class="text-muted" style="white-space: pre-line">{{ project.description }}</p>{% endif %}
+
+<div class="row g-2 mb-4">
+  <div class="col-4"><div class="card"><div class="card-body p-2">
+    <div class="small text-muted">Income</div><div class="fw-semibold text-success">{{ project.total_income|ugx }}</div>
+  </div></div></div>
+  <div class="col-4"><div class="card"><div class="card-body p-2">
+    <div class="small text-muted">Expenses</div><div class="fw-semibold text-danger">{{ project.total_spent|ugx }}</div>
+  </div></div></div>
+  <div class="col-4"><div class="card"><div class="card-body p-2">
+    <div class="small text-muted">Net</div>
+    <div class="fw-semibold {% if project.net < 0 %}text-danger{% else %}text-success{% endif %}">{{ project.net|ugx }}</div>
+  </div></div></div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h2 class="h5 mb-0">Incomes</h2>
+  {% if income_count > recent_limit %}<a href="{% url 'project_income_list' %}?project={{ project.pk }}" class="small">View all {{ income_count }}</a>{% endif %}
+</div>
+<div class="table-scroll mb-4">
+<table class="table table-sm bg-white">
+  <thead><tr><th>Income date</th><th>Description</th><th>Received from</th><th>Amount</th><th>Recorded</th><th></th></tr></thead>
+  <tbody>
+    {% for income in incomes %}
+      <tr>
+        <td class="text-nowrap">{{ income.date }}</td>
+        <td>{{ income.description }}</td>
+        <td>{{ income.payer }}</td>
+        <td class="text-nowrap">{{ income.amount|ugx }}</td>
+        <td class="text-nowrap small text-muted">{{ income.created_at|date:"j M Y, H:i" }}</td>
+        <td class="text-end text-nowrap">
+          <a href="{% url 'project_income_edit' income.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+          <a href="{% url 'project_income_delete' income.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-muted">No incomes recorded yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h2 class="h5 mb-0">Expenses</h2>
+  {% if project.expense_count > recent_limit %}<a href="{% url 'expense_list' %}?project={{ project.pk }}" class="small">View all {{ project.expense_count }}</a>{% endif %}
+</div>
+<div class="table-scroll">
+<table class="table table-sm bg-white">
+  <thead><tr><th>Expense date</th><th>Description</th><th>Property</th><th>Category</th><th>Amount</th><th>Recorded</th></tr></thead>
+  <tbody>
+    {% for expense in expenses %}
+      <tr>
+        <td class="text-nowrap">{{ expense.date }}</td>
+        <td><a href="{% url 'expense_edit' expense.pk %}">{{ expense.description }}</a></td>
+        <td>{{ expense.property }}{% if expense.unit %} / {{ expense.unit }}{% endif %}</td>
+        <td>{{ expense.category }}</td>
+        <td class="text-nowrap">
+          {{ expense.amount|ugx }}
+          {% if expense.quantity != 1 %}<div class="small text-muted">{{ expense.quantity_display }} × {{ expense.unit_price|ugx }}</div>{% endif %}
+        </td>
+        <td class="text-nowrap small text-muted">{{ expense.created_at|date:"j M Y, H:i" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-muted">No expenses recorded yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -80,7 +80,8 @@ class ProjectTests(TestCase):
                 "property": self.property.pk,
                 "category": self.category.pk,
                 "project": self.project.pk,
-                "amount": 250000,
+                "quantity": "1",
+                "unit_price": 250000,
                 "date": date.today().isoformat(),
                 "description": "Labour",
             },
@@ -117,3 +118,220 @@ class ProjectTests(TestCase):
     def test_empty_project_can_be_deleted(self):
         self.client.post(f"/projects/{self.project.pk}/delete/")
         self.assertFalse(self.Project.objects.filter(pk=self.project.pk).exists())
+
+
+class QuantityUnitPriceTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.user = get_user_model().objects.create_user("landlord", password="pw")
+        self.client.force_login(self.user)
+        self.property = Property.objects.create(name="Test Property")
+        self.category = ExpenseCategory.objects.first()
+
+    def _post(self, quantity, unit_price):
+        return self.client.post(
+            "/expenses/new/",
+            {
+                "property": self.property.pk,
+                "category": self.category.pk,
+                "quantity": quantity,
+                "unit_price": unit_price,
+                "date": date.today().isoformat(),
+                "description": "Cement bags",
+            },
+        )
+
+    def test_amount_is_quantity_times_unit_price(self):
+        resp = self._post("10", "38000")
+        self.assertRedirects(resp, "/expenses/")
+        expense = Expense.objects.get()
+        self.assertEqual(expense.quantity, 10)
+        self.assertEqual(expense.unit_price, 38_000)
+        self.assertEqual(expense.amount, 380_000)
+
+    def test_fractional_quantity_rounds_to_whole_shillings(self):
+        self._post("2.5", "4999")
+        self.assertEqual(Expense.objects.get().amount, 12_498)  # 12,497.5 rounds half up
+
+    def test_zero_or_negative_quantity_rejected(self):
+        for qty in ("0", "-1"):
+            resp = self._post(qty, "1000")
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn("quantity", resp.context["form"].errors)
+        self.assertFalse(Expense.objects.exists())
+
+    def test_zero_unit_price_rejected(self):
+        resp = self._post("1", "0")
+        self.assertIn("unit_price", resp.context["form"].errors)
+
+    def test_total_below_one_shilling_rejected(self):
+        resp = self._post("0.01", "1")
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.context["form"].non_field_errors())
+        self.assertFalse(Expense.objects.exists())
+
+    def test_editing_recomputes_amount(self):
+        self._post("2", "1000")
+        expense = Expense.objects.get()
+        self.client.post(
+            f"/expenses/{expense.pk}/edit/",
+            {
+                "property": self.property.pk,
+                "category": self.category.pk,
+                "quantity": "3",
+                "unit_price": "1500",
+                "date": date.today().isoformat(),
+                "description": "Cement bags",
+            },
+        )
+        expense.refresh_from_db()
+        self.assertEqual(expense.amount, 4_500)
+
+    def test_creating_with_amount_only_defaults_to_quantity_one(self):
+        expense = Expense.objects.create(
+            property=self.property,
+            category=self.category,
+            amount=75_000,
+            date=date.today(),
+            description="Legacy-style expense",
+        )
+        self.assertEqual(expense.quantity, 1)
+        self.assertEqual(expense.unit_price, 75_000)
+        self.assertEqual(expense.amount, 75_000)
+
+    def test_list_shows_quantity_breakdown(self):
+        self._post("4", "25000")
+        resp = self.client.get("/expenses/")
+        self.assertContains(resp, "4 × UGX 25,000")
+
+
+class ProjectIncomeTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from .models import Project, ProjectIncome
+
+        self.Project, self.ProjectIncome = Project, ProjectIncome
+        self.user = get_user_model().objects.create_user("landlord", password="pw")
+        self.client.force_login(self.user)
+        self.property = Property.objects.create(name="Test Property")
+        self.category = ExpenseCategory.objects.first()
+        self.project = Project.objects.create(name="Event hall hire")
+        self.other = Project.objects.create(name="Borehole")
+
+    def _income(self, project, amount, **kwargs):
+        return self.ProjectIncome.objects.create(
+            project=project, amount=amount, date=date.today(), description="Hire fee", **kwargs
+        )
+
+    def _expense(self, project, amount):
+        return Expense.objects.create(
+            property=self.property,
+            category=self.category,
+            project=project,
+            amount=amount,
+            date=date.today(),
+            description="Chairs",
+        )
+
+    def test_record_income_redirects_to_project(self):
+        resp = self.client.post(
+            "/project-incomes/new/",
+            {
+                "project": self.project.pk,
+                "amount": "300000",
+                "date": "2026-12-20",
+                "description": "Wedding booking",
+                "payer": "J. Okello",
+            },
+        )
+        self.assertRedirects(resp, f"/projects/{self.project.pk}/")
+        income = self.ProjectIncome.objects.get()
+        self.assertEqual(income.amount, 300_000)
+        self.assertEqual(income.date, date(2026, 12, 20))
+        self.assertEqual(income.recorded_by, self.user)
+        self.assertIsNotNone(income.created_at)
+
+    def test_income_validation(self):
+        resp = self.client.post(
+            "/project-incomes/new/",
+            {"project": self.project.pk, "amount": "0", "date": "", "description": ""},
+        )
+        errors = resp.context["form"].errors
+        for field in ("amount", "date", "description"):
+            self.assertIn(field, errors)
+        self.assertFalse(self.ProjectIncome.objects.exists())
+
+    def test_new_forms_default_date_to_today_and_prefill_project(self):
+        from django.utils import timezone
+
+        resp = self.client.get(f"/project-incomes/new/?project={self.project.pk}")
+        form = resp.context["form"]
+        self.assertEqual(form.initial["date"], timezone.localdate())
+        self.assertEqual(str(form.initial["project"]), str(self.project.pk))
+        self.assertContains(resp, "Income date")
+        resp = self.client.get(f"/expenses/new/?project={self.project.pk}")
+        self.assertEqual(resp.context["form"].initial["date"], timezone.localdate())
+        self.assertContains(resp, "Expense date")
+
+    def test_edit_form_keeps_saved_date(self):
+        income = self._income(self.project, 1000)
+        income.date = date(2026, 1, 15)
+        income.save()
+        resp = self.client.get(f"/project-incomes/{income.pk}/edit/")
+        self.assertEqual(resp.context["form"].initial["date"], date(2026, 1, 15))
+
+    def test_project_totals_and_net_are_not_multiplied_by_joins(self):
+        self._income(self.project, 300_000)
+        self._income(self.project, 200_000)
+        self._expense(self.project, 100_000)
+        self._expense(self.project, 50_000)
+        self._expense(self.project, 25_000)
+        resp = self.client.get("/projects/")
+        project = next(p for p in resp.context["projects"] if p.pk == self.project.pk)
+        self.assertEqual(project.total_income, 500_000)
+        self.assertEqual(project.total_spent, 175_000)
+        self.assertEqual(project.net, 325_000)
+        self.assertEqual(project.expense_count, 3)
+        empty = next(p for p in resp.context["projects"] if p.pk == self.other.pk)
+        self.assertEqual((empty.total_income, empty.total_spent, empty.net), (0, 0, 0))
+
+    def test_project_detail_shows_incomes_expenses_and_net(self):
+        self._income(self.project, 100_000)
+        self._expense(self.project, 150_000)
+        self._income(self.other, 999_000)
+        resp = self.client.get(f"/projects/{self.project.pk}/")
+        self.assertEqual(resp.context["project"].net, -50_000)
+        self.assertEqual(len(resp.context["incomes"]), 1)
+        self.assertContains(resp, "UGX -50,000")
+        self.assertNotContains(resp, "999,000")
+
+    def test_income_list_filters_and_totals(self):
+        self._income(self.project, 100_000, payer="Alice")
+        self._income(self.project, 50_000, payer="Bob")
+        self._income(self.other, 70_000)
+        resp = self.client.get(f"/project-incomes/?project={self.project.pk}")
+        self.assertEqual(len(resp.context["incomes"]), 2)
+        self.assertEqual(resp.context["filtered_total"], 150_000)
+        resp = self.client.get("/project-incomes/?q=bob")
+        self.assertEqual([i.payer for i in resp.context["incomes"]], ["Bob"])
+
+    def test_project_with_income_cannot_be_deleted(self):
+        self._income(self.project, 1000)
+        resp = self.client.post(f"/projects/{self.project.pk}/delete/")
+        self.assertRedirects(resp, "/projects/")
+        self.assertTrue(self.Project.objects.filter(pk=self.project.pk).exists())
+
+    def test_delete_income_returns_to_project(self):
+        income = self._income(self.project, 1000)
+        resp = self.client.post(f"/project-incomes/{income.pk}/delete/")
+        self.assertRedirects(resp, f"/projects/{self.project.pk}/")
+        self.assertFalse(self.ProjectIncome.objects.exists())
+
+    def test_lists_show_recorded_column(self):
+        self._income(self.project, 1000)
+        self._expense(self.project, 1000)
+        self.assertContains(self.client.get("/project-incomes/"), "Recorded")
+        self.assertContains(self.client.get("/expenses/"), "Recorded")
+        self.client.get("/expenses/?sort=recorded&dir=desc")  # sort key is accepted

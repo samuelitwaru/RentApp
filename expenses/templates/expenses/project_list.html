@@ -5,6 +5,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h4 mb-0">Projects</h1>
   <div>
+    <a href="{% url 'project_income_list' %}" class="btn btn-outline-secondary btn-sm">Incomes</a>
     <a href="{% url 'expense_list' %}" class="btn btn-outline-secondary btn-sm">Expenses</a>
     <a href="{% url 'project_create' %}" class="btn btn-primary btn-sm">Add project</a>
   </div>
@@ -20,24 +21,28 @@
       <th>{% sort_header "name" "Name" %}</th>
       <th>Description</th>
       <th>{% sort_header "expense_count" "Expenses" %}</th>
-      <th>{% sort_header "total_spent" "Total spent" %}</th>
+      <th>{% sort_header "total_income" "Income" %}</th>
+      <th>{% sort_header "total_spent" "Spent" %}</th>
+      <th>{% sort_header "net" "Net" %}</th>
       <th></th>
     </tr>
   </thead>
   <tbody>
     {% for project in projects %}
       <tr>
-        <td>{{ project.name }}</td>
+        <td><a href="{% url 'project_detail' project.pk %}">{{ project.name }}</a></td>
         <td>{{ project.description|truncatechars:80 }}</td>
         <td><a href="{% url 'expense_list' %}?project={{ project.pk }}">{{ project.expense_count }}</a></td>
-        <td>{{ project.total_spent|default:0|ugx }}</td>
+        <td class="text-nowrap">{{ project.total_income|ugx }}</td>
+        <td class="text-nowrap">{{ project.total_spent|ugx }}</td>
+        <td class="text-nowrap {% if project.net < 0 %}text-danger{% else %}text-success{% endif %}">{{ project.net|ugx }}</td>
         <td class="text-end text-nowrap">
           <a href="{% url 'project_edit' project.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
           <a href="{% url 'project_delete' project.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="5" class="text-muted">No projects yet.</td></tr>
+      <tr><td colspan="7" class="text-muted">No projects yet.</td></tr>
     {% endfor %}
   </tbody>
 </table>

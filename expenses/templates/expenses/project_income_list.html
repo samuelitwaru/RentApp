@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load currency sorting %}
+{% block title %}Project incomes{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Project incomes</h1>
+  <div>
+    <a href="{% url 'project_list' %}" class="btn btn-outline-secondary btn-sm">Projects</a>
+    <a href="{% url 'project_income_create' %}{% if request.GET.project %}?project={{ request.GET.project }}{% endif %}" class="btn btn-primary btn-sm">Record income</a>
+  </div>
+</div>
+<form method="get" class="row g-2 mb-3">
+  <div class="col-sm-3">
+    <select name="project" class="form-select">
+      <option value="">All projects</option>
+      {% for pr in projects %}<option value="{{ pr.pk }}" {% if request.GET.project == pr.pk|stringformat:"s" %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-sm-3"><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search description, payer, ref" class="form-control"></div>
+  <div class="col-sm-2"><input type="date" name="date_from" value="{{ request.GET.date_from }}" class="form-control"></div>
+  <div class="col-sm-2"><input type="date" name="date_to" value="{{ request.GET.date_to }}" class="form-control"></div>
+  <div class="col-sm-2 d-grid"><button class="btn btn-outline-secondary">Filter</button></div>
+</form>
+<p class="mb-2">Total: <strong>{{ filtered_total|ugx }}</strong></p>
+<div class="table-scroll">
+<table class="table table-sm bg-white">
+  <thead>
+    <tr>
+      <th>{% sort_header "date" "Income date" %}</th>
+      <th>{% sort_header "project" "Project" %}</th>
+      <th>{% sort_header "description" "Description" %}</th>
+      <th>{% sort_header "payer" "Received from" %}</th>
+      <th>Reference</th>
+      <th>{% sort_header "amount" "Amount" %}</th>
+      <th>{% sort_header "recorded" "Recorded" %}</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for income in incomes %}
+      <tr>
+        <td class="text-nowrap">{{ income.date }}</td>
+        <td><a href="{% url 'project_detail' income.project_id %}">{{ income.project }}</a></td>
+        <td>{{ income.description }}{% if income.attachment %} <a href="{{ income.attachment.url }}" target="_blank" rel="noopener" title="Attachment">📎</a>{% endif %}</td>
+        <td>{{ income.payer }}</td>
+        <td>{{ income.reference }}</td>
+        <td class="text-nowrap">{{ income.amount|ugx }}</td>
+        <td class="text-nowrap small text-muted">{{ income.created_at|date:"j M Y, H:i" }}</td>
+        <td class="text-end text-nowrap">
+          <a href="{% url 'project_income_edit' income.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+          <a href="{% url 'project_income_delete' income.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="text-muted">No project incomes yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}
