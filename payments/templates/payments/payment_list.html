@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load currency %}
+{% load currency sorting %}
 {% block title %}Payments{% endblock %}
 {% block extra_head %}
 <style>
@@ -42,7 +42,19 @@
   </div>
   <div class="table-scroll">
   <table class="table table-sm bg-white">
-    <thead><tr><th></th><th>Date</th><th>Tenant</th><th>Unit</th><th>Amount</th><th>Period</th><th>Method</th><th>Notes</th><th>Receipt</th></tr></thead>
+    <thead>
+      <tr>
+        <th></th>
+        <th>{% sort_header "date" "Date" %}</th>
+        <th>{% sort_header "tenant" "Tenant" %}</th>
+        <th>{% sort_header "unit" "Unit" %}</th>
+        <th>{% sort_header "amount" "Amount" %}</th>
+        <th>{% sort_header "period" "Period" %}</th>
+        <th>{% sort_header "method" "Method" %}</th>
+        <th>Notes</th>
+        <th>Receipt</th>
+      </tr>
+    </thead>
     <tbody>
       {% for payment in payments %}
         <tr>
@@ -99,13 +111,5 @@
   });
 })();
 </script>
-{% if is_paginated %}
-<nav>
-  <ul class="pagination">
-    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
-    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
-    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
-  </ul>
-</nav>
-{% endif %}
+{% include "_pagination.html" %}
 {% endblock %}

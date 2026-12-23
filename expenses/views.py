@@ -3,8 +3,22 @@ from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from core.models import Property
+from core.sorting import sort_queryset
 from .forms import ExpenseCategoryForm, ExpenseForm
 from .models import Expense, ExpenseCategory
+
+EXPENSE_SORT_FIELDS = {
+    "date": "date",
+    "property": "property__name",
+    "category": "category__name",
+    "description": "description",
+    "amount": "amount",
+}
+
+CATEGORY_SORT_FIELDS = {
+    "name": "name",
+    "description": "description",
+}
 
 
 class ExpenseListView(LoginRequiredMixin, ListView):
@@ -24,7 +38,7 @@ class ExpenseListView(LoginRequiredMixin, ListView):
             qs = qs.filter(date__gte=params["date_from"])
         if params.get("date_to"):
             qs = qs.filter(date__lte=params["date_to"])
-        return qs
+        return sort_queryset(self.request, qs, EXPENSE_SORT_FIELDS)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -68,6 +82,11 @@ class ExpenseCategoryListView(LoginRequiredMixin, ListView):
     model = ExpenseCategory
     template_name = "expenses/category_list.html"
     context_object_name = "categories"
+    paginate_by = 25
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        return sort_queryset(self.request, qs, CATEGORY_SORT_FIELDS)
 
 
 class ExpenseCategoryCreateView(LoginRequiredMixin, CreateView):

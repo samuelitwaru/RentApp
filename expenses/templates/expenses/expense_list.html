@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load currency %}
+{% load currency sorting %}
 {% block title %}Expenses{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -28,7 +28,16 @@
 </form>
 <div class="table-scroll">
 <table class="table table-sm bg-white">
-  <thead><tr><th>Date</th><th>Property</th><th>Category</th><th>Description</th><th>Amount</th><th></th></tr></thead>
+  <thead>
+    <tr>
+      <th>{% sort_header "date" "Date" %}</th>
+      <th>{% sort_header "property" "Property" %}</th>
+      <th>{% sort_header "category" "Category" %}</th>
+      <th>{% sort_header "description" "Description" %}</th>
+      <th>{% sort_header "amount" "Amount" %}</th>
+      <th></th>
+    </tr>
+  </thead>
   <tbody>
     {% for expense in expenses %}
       <tr>
@@ -48,4 +57,5 @@
   </tbody>
 </table>
 </div>
+{% include "_pagination.html" %}
 {% endblock %}

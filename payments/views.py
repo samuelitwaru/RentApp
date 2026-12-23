@@ -10,11 +10,21 @@ from django.urls import reverse, reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
+from core.sorting import sort_queryset
 from receipts.services import get_or_create_receipt, render_receipt_jpg
 from tenants.models import Tenancy
 from tenants.services import get_next_period_start
 from .forms import PaymentForm
 from .models import Payment
+
+PAYMENT_SORT_FIELDS = {
+    "date": "payment_date",
+    "tenant": "tenancy__tenant__full_name",
+    "unit": "tenancy__unit__name",
+    "amount": "amount",
+    "period": "period_start",
+    "method": "method",
+}
 
 
 def _tenancy_next_period_map():
@@ -47,7 +57,7 @@ class PaymentListView(LoginRequiredMixin, ListView):
             qs = qs.filter(payment_date__gte=params["date_from"])
         if params.get("date_to"):
             qs = qs.filter(payment_date__lte=params["date_to"])
-        return qs
+        return sort_queryset(self.request, qs, PAYMENT_SORT_FIELDS)
 
     def get_context_data(self, **kwargs):
         from core.models import Property
