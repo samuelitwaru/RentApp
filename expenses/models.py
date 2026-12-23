@@ -29,6 +29,17 @@ class ExpenseCategory(models.Model):
         return self.name
 
 
+class Project(models.Model):
+    name = models.CharField(max_length=150, unique=True)
+    description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Expense(models.Model):
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="expenses")
     unit = models.ForeignKey(
@@ -36,6 +47,9 @@ class Expense(models.Model):
     )
     category = models.ForeignKey(
         ExpenseCategory, on_delete=models.PROTECT, related_name="expenses"
+    )
+    project = models.ForeignKey(
+        Project, on_delete=models.PROTECT, null=True, blank=True, related_name="expenses"
     )
     amount = models.DecimalField(
         max_digits=12, decimal_places=0, validators=[MinValueValidator(1)]

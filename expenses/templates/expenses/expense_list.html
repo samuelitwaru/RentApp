@@ -6,25 +6,32 @@
   <h1 class="h4 mb-0">Expenses</h1>
   <div>
     <a href="{% url 'expense_category_list' %}" class="btn btn-outline-secondary btn-sm">Categories</a>
+    <a href="{% url 'project_list' %}" class="btn btn-outline-secondary btn-sm">Projects</a>
     <a href="{% url 'expense_create' %}" class="btn btn-primary btn-sm">Record expense</a>
   </div>
 </div>
 <form method="get" class="row g-2 mb-3">
-  <div class="col-sm-3">
+  <div class="col-sm-2">
     <select name="property" class="form-select">
       <option value="">All properties</option>
       {% for p in properties %}<option value="{{ p.pk }}" {% if request.GET.property == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
     </select>
   </div>
-  <div class="col-sm-3">
+  <div class="col-sm-2">
     <select name="category" class="form-select">
       <option value="">All categories</option>
       {% for c in categories %}<option value="{{ c.pk }}" {% if request.GET.category == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
     </select>
   </div>
+  <div class="col-sm-2">
+    <select name="project" class="form-select">
+      <option value="">All projects</option>
+      {% for pr in projects %}<option value="{{ pr.pk }}" {% if request.GET.project == pr.pk|stringformat:"s" %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
+    </select>
+  </div>
   <div class="col-sm-2"><input type="date" name="date_from" value="{{ request.GET.date_from }}" class="form-control"></div>
   <div class="col-sm-2"><input type="date" name="date_to" value="{{ request.GET.date_to }}" class="form-control"></div>
-  <div class="col-sm-2"><button class="btn btn-outline-secondary w-100">Filter</button></div>
+  <div class="col-sm-2 d-grid"><button class="btn btn-outline-secondary">Filter</button></div>
 </form>
 <div class="table-scroll">
 <table class="table table-sm bg-white">
@@ -33,6 +40,7 @@
       <th>{% sort_header "date" "Date" %}</th>
       <th>{% sort_header "property" "Property" %}</th>
       <th>{% sort_header "category" "Category" %}</th>
+      <th>{% sort_header "project" "Project" %}</th>
       <th>{% sort_header "description" "Description" %}</th>
       <th>{% sort_header "amount" "Amount" %}</th>
       <th></th>
@@ -44,6 +52,7 @@
         <td>{{ expense.date }}</td>
         <td>{{ expense.property }}{% if expense.unit %} / {{ expense.unit }}{% endif %}</td>
         <td>{{ expense.category }}</td>
+        <td>{{ expense.project|default:"" }}</td>
         <td>{{ expense.description }}</td>
         <td>{{ expense.amount|ugx }}</td>
         <td class="text-end">
@@ -52,7 +61,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="6" class="text-muted">No expenses yet.</td></tr>
+      <tr><td colspan="7" class="text-muted">No expenses yet.</td></tr>
     {% endfor %}
   </tbody>
 </table>

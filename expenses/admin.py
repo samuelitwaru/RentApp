@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Expense, ExpenseCategory
+from .models import Expense, ExpenseCategory, Project
 
 
 @admin.register(ExpenseCategory)
@@ -9,8 +9,14 @@ class ExpenseCategoryAdmin(admin.ModelAdmin):
     search_fields = ("name",)
 
 
+@admin.register(Project)
+class ProjectAdmin(admin.ModelAdmin):
+    list_display = ("name", "description")
+    search_fields = ("name", "description")
+
+
 @admin.register(Expense)
 class ExpenseAdmin(admin.ModelAdmin):
-    list_display = ("description", "property", "unit", "category", "amount", "date")
-    list_filter = ("category", "property")
+    list_display = ("description", "property", "unit", "category", "project", "amount", "date")
+    list_filter = ("category", "property", "project")
     search_fields = ("description", "vendor")
