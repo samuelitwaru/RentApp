@@ -335,3 +335,103 @@ class ProjectIncomeTests(TestCase):
         self.assertContains(self.client.get("/project-incomes/"), "Recorded")
         self.assertContains(self.client.get("/expenses/"), "Recorded")
         self.client.get("/expenses/?sort=recorded&dir=desc")  # sort key is accepted
+
+
+class ExpenseFormDefaultsFromLastExpenseTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from core.models import Unit
+
+        from .models import Project
+
+        self.client.force_login(get_user_model().objects.create_user("landlord", password="pw"))
+        self.prop_a = Property.objects.create(name="Block A")
+        self.prop_b = Property.objects.create(name="Block B")
+        self.unit_b = Unit.objects.create(property=self.prop_b, name="B2", monthly_rent=300_000)
+        self.cat_1, self.cat_2 = ExpenseCategory.objects.all()[:2]
+        self.project_1 = Project.objects.create(name="Roof")
+        self.project_2 = Project.objects.create(name="Fence")
+
+    def _create(self, prop, category, unit=None, project=None):
+        return Expense.objects.create(
+            property=prop, unit=unit, category=category, project=project,
+            amount=1000, date=date(2026, 1, 1), description="x",
+        )
+
+    def test_no_previous_expense_leaves_fields_blank(self):
+        initial = self.client.get("/expenses/new/").context["form"].initial
+        for field in ("property", "unit", "category", "project"):
+            self.assertIsNone(initial.get(field))
+
+    def test_prefills_from_most_recently_recorded_expense(self):
+        self._create(self.prop_a, self.cat_1, project=self.project_1)
+        # Recorded later but with an earlier expense date: "last recorded" means entry time.
+        latest = self._create(self.prop_b, self.cat_2, unit=self.unit_b, project=self.project_2)
+        latest.date = date(2020, 1, 1)
+        latest.save()
+        resp = self.client.get("/expenses/new/")
+        initial = resp.context["form"].initial
+        self.assertEqual(initial["property"], self.prop_b.pk)
+        self.assertEqual(initial["unit"], self.unit_b.pk)
+        self.assertEqual(initial["category"], self.cat_2.pk)
+        self.assertEqual(initial["project"], self.project_2.pk)
+        self.assertContains(resp, f'<option value="{self.prop_b.pk}" selected>')
+
+    def test_blank_unit_and_project_carry_over_as_blank(self):
+        self._create(self.prop_b, self.cat_1, unit=self.unit_b, project=self.project_1)
+        self._create(self.prop_a, self.cat_2)
+        initial = self.client.get("/expenses/new/").context["form"].initial
+        self.assertIsNone(initial["unit"])
+        self.assertIsNone(initial["project"])
+
+    def test_project_in_link_overrides_last_expense(self):
+        self._create(self.prop_a, self.cat_1, project=self.project_1)
+        initial = self.client.get(f"/expenses/new/?project={self.project_2.pk}").context["form"].initial
+        self.assertEqual(str(initial["project"]), str(self.project_2.pk))
+        self.assertEqual(initial["property"], self.prop_a.pk)
+
+    def test_edit_form_is_not_affected(self):
+        first = self._create(self.prop_a, self.cat_1)
+        self._create(self.prop_b, self.cat_2)
+        initial = self.client.get(f"/expenses/{first.pk}/edit/").context["form"].initial
+        self.assertEqual(initial["property"], self.prop_a.pk)
+
+
+class IncomeFormDefaultsFromLastIncomeTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from .models import Project, ProjectIncome
+
+        self.ProjectIncome = ProjectIncome
+        self.client.force_login(get_user_model().objects.create_user("landlord", password="pw"))
+        self.project_1 = Project.objects.create(name="Hall hire")
+        self.project_2 = Project.objects.create(name="Borehole water sales")
+
+    def _create(self, project, when=date(2026, 1, 1)):
+        return self.ProjectIncome.objects.create(
+            project=project, amount=1000, date=when, description="x"
+        )
+
+    def test_no_previous_income_leaves_project_blank(self):
+        initial = self.client.get("/project-incomes/new/").context["form"].initial
+        self.assertIsNone(initial.get("project"))
+
+    def test_prefills_project_from_most_recently_recorded_income(self):
+        self._create(self.project_1, when=date(2026, 12, 1))
+        self._create(self.project_2, when=date(2020, 1, 1))  # entered last, older income date
+        resp = self.client.get("/project-incomes/new/")
+        self.assertEqual(resp.context["form"].initial["project"], self.project_2.pk)
+        self.assertContains(resp, f'<option value="{self.project_2.pk}" selected>')
+
+    def test_project_in_link_overrides_last_income(self):
+        self._create(self.project_1)
+        initial = self.client.get(f"/project-incomes/new/?project={self.project_2.pk}").context["form"].initial
+        self.assertEqual(str(initial["project"]), str(self.project_2.pk))
+
+    def test_edit_form_is_not_affected(self):
+        first = self._create(self.project_1)
+        self._create(self.project_2)
+        initial = self.client.get(f"/project-incomes/{first.pk}/edit/").context["form"].initial
+        self.assertEqual(initial["project"], self.project_1.pk)

@@ -104,6 +104,16 @@ class ExpenseCreateView(LoginRequiredMixin, CreateView):
 
     def get_initial(self):
         initial = super().get_initial()
+        # Pre-select property, unit, category and project from the most recently recorded expense.
+        last = Expense.objects.order_by("-created_at", "-pk").first()
+        if last:
+            initial.update(
+                property=last.property_id,
+                unit=last.unit_id,
+                category=last.category_id,
+                project=last.project_id,
+            )
+        # A project passed in the link (e.g. "Record expense" on a project page) takes priority.
         project_id = self.request.GET.get("project")
         if project_id and project_id.isdigit():
             initial["project"] = project_id
@@ -279,6 +289,11 @@ class ProjectIncomeCreateView(LoginRequiredMixin, _IncomeSuccessMixin, CreateVie
 
     def get_initial(self):
         initial = super().get_initial()
+        # Pre-select the project from the most recently recorded income.
+        last = ProjectIncome.objects.order_by("-created_at", "-pk").first()
+        if last:
+            initial["project"] = last.project_id
+        # A project passed in the link (e.g. "Record income" on a project page) takes priority.
         project_id = self.request.GET.get("project")
         if project_id and project_id.isdigit():
             initial["project"] = project_id
